@@ -1,0 +1,10 @@
+# Rombica SmartBox A2 port: values changed in SlimBOX's /system/etc/prop.default (= /default.prop),
+# in place (vendor/edit_props.py).
+#
+# adb needs an RSA key confirmed on the screen ("USB debugging" dialog of SystemUI, answered with
+# the remote) before any host may connect, over USB and over the network (port 5555). SlimBOX
+# ships 0: anyone in the same network got a root shell. Both SlimBOX variants (ATV, AOSP) contain
+# the dialog (SystemUI UsbDebuggingActivity, services UsbDebuggingManager) and adbd's key check.
+# "Always allow" stores the key in /data/misc/adb/adb_keys, so each computer is asked once.
+# ro.secure stays 0 as in SlimBOX: after authorisation adbd is root (as after "adb root").
+ro.adb.secure=1

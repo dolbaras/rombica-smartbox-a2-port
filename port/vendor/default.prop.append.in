@@ -12,5 +12,5 @@ ro.rombica.port.base=SlimBOX 9.20 @VARIANT@ (@BASE@)
 # Applied at once by rombica_a2.rc. The property is the one SlimBOX's mouse screen already writes.
 persist.vendor.mouse_touch_input=0
 #
-# adb over USB always on (no authorisation: ro.adb.secure=0 in SlimBOX's build).
+# adb over USB always on (the host key is confirmed on the screen: system/prop_default.in).
 persist.sys.usb.config=adb

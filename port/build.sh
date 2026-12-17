@@ -1,8 +1,15 @@
 #!/bin/bash
-# Build the SlimBOX 9 firmware for Rombica SmartBox A2 (S905L2, board p271, LPDDR3, AP6181).
+# Build the SlimBOX 9 firmware for Rombica SmartBox A2 (LPDDR3 eMCP board "S905X_EMCP_V12").
 #
-# usage: [BOOTLOADER=tested_bootloader.img] build.sh <slimbox_s905x_ap6212.img> <vplt_stock.img> <out.img>
+# usage: [BOOTLOADER=tested_bootloader.img] build.sh <slimbox_s905x_ap6212.img> <stock.img> <out.img>
 #        works with both SlimBOX 9.20 builds: s905x_wifi_ap6212_atv_9_20 and ..._aosp_9_20
+#
+# <stock.img> is the stock firmware of the board revision; it decides what is built:
+#   VPLT-02.A7.AL202304041919   revision "vplt": Amlogic S905L2 (GXLX), board p271 (tested)
+#   FW_Smart_Box_A2_221031      revision "vpm0822": Amlogic S905X (GXL), board p212 (NOT tested:
+#                               no such box at hand; same kernel, system and U-Boot, its own
+#                               BL2/BL30 and DTB)
+# (the stock bootloader is compared with tools/stock_<revision>/bootloader.PARTITION)
 # needs: python3 with the `fdt` package, debugfs, e2fsck, simg2img, img2simg, zopfli, git, curl, java
 #        (smali/baksmali 2.5.2 are downloaded to toolchains/smali and checked);
 #        for the vendor apps (apps/build_apps.sh) Android SDK build-tools 30.0.3 + platform 28, JDK
@@ -10,7 +17,7 @@
 set -euo pipefail
 
 PORT="$(cd "$(dirname "$0")" && pwd)"
-SLIMBOX_IMG="$1"; VPLT_IMG="$2"; OUT_IMG="$3"
+SLIMBOX_IMG="$1"; STOCK_IMG="$2"; OUT_IMG="$3"
 export PYTHONPATH="$PORT/tools/pylib${PYTHONPATH:+:$PYTHONPATH}"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 VERSION="$(cat "$PORT/VERSION")"
@@ -19,17 +26,27 @@ case "$BASE" in *_aosp_*) VARIANT=AOSP ;; *) VARIANT=ATV ;; esac   # SlimBOX ATV
 
 echo "== extract"
 python3 "$PORT/pack/extract_aml_image.py" "$SLIMBOX_IMG" "$WORK/sb" >/dev/null
-python3 "$PORT/pack/extract_aml_image.py" "$VPLT_IMG" "$WORK/vplt" >/dev/null
+python3 "$PORT/pack/extract_aml_image.py" "$STOCK_IMG" "$WORK/stock" >/dev/null
+REV=""
+for r in vplt vpm0822; do
+  cmp -s "$WORK/stock/bootloader.PARTITION" "$PORT/tools/stock_$r/bootloader.PARTITION" && REV=$r
+done
+[ -n "$REV" ] || { echo "$STOCK_IMG is not a known stock firmware (VPLT-02.A7 or FW_Smart_Box_A2_221031)"; exit 1; }
+case "$REV" in vplt) SOC=S905L2; DVFS="" ;; vpm0822) SOC=S905X; DVFS=stock ;; esac
+STOCK_BL="$PORT/tools/stock_$REV/bootloader.PARTITION"
+echo "== board revision: $REV ($SOC)"
 
-echo "== bootloader: stock VPLT BL2/BL30/BL31 + p271 U-Boot (LZ4C) as BL33"
-# (the SlimBOX BL2, even with VPLT DDR settings patched in, mis-detects the LPDDR3 ranks on this board)
-cmp "$WORK/vplt/bootloader.PARTITION" "$PORT/tools/stock_vplt/bootloader.PARTITION"
+echo "== bootloader: stock $REV BL2/BL30 + SlimBOX BL31 + p271 U-Boot (LZ4C) as BL33"
+# (the SlimBOX BL2, even with the stock DDR settings patched in, mis-detects the LPDDR3 ranks on
+# this board.) The CPU table patch (1512 MHz) knows the VPLT BL30 only and was tested on the
+# S905L2 only: the vpm0822 bootloader keeps its stock table (1200 MHz).
 if [ -n "${BOOTLOADER:-}" ]; then                                 # pin an already tested image
-  cmp -n 49152 "$BOOTLOADER" "$PORT/tools/stock_vplt/bootloader.PARTITION"
+  cmp -n 49152 "$BOOTLOADER" "$STOCK_BL"
   cp "$BOOTLOADER" "$WORK/bootloader.img"
 else
   "$PORT/bootloader/build_uboot.sh" "$WORK/u-boot.bin"
-  "$PORT/bootloader/make_bootloader.sh" "$WORK/u-boot.bin" "$WORK/bootloader.img"
+  BL_ENV=(STOCK_BOOTLOADER="$STOCK_BL"); [ -z "$DVFS" ] || BL_ENV+=(CPU_DVFS="$DVFS")
+  env "${BL_ENV[@]}" "$PORT/bootloader/make_bootloader.sh" "$WORK/u-boot.bin" "$WORK/bootloader.img"
 fi
 head -c 49152 "$WORK/bootloader.img" > "$WORK/DDR.USB"            # BL2, for the USB burning tool
 tail -c +49153 "$WORK/bootloader.img" > "$WORK/UBOOT.USB"         # FIP
@@ -47,7 +64,8 @@ cp "$WORK"/kernel/firmware/video/* "$WORK/kvendor/lib/firmware/video/"
 touch "$WORK/kvendor/lib/modules/.replace" "$WORK/kvendor/lib/firmware/video/.replace"
 
 echo "== device tree"
-python3 "$PORT/dts/make_p271_dtb.py" "$WORK/sb/_aml_dtb.PARTITION" "$WORK/vplt/_aml_dtb.PARTITION" "$WORK"
+python3 "$PORT/dts/make_board_dtb.py" "$REV" "$WORK/sb/_aml_dtb.PARTITION" \
+  "$WORK/stock/_aml_dtb.PARTITION" "$WORK"
 
 echo "== vendor apps: Indicator (front LED, port info) + TvSettings overlay (Indicator, port info)"
 simg2img "$WORK/sb/system.PARTITION" "$WORK/system.ext4"
@@ -121,7 +139,12 @@ SMALI_DIR="$SMALI_DIR" python3 "$PORT/system/make_tvsettings_vesa.py" "$WORK/TvS
 # build.prop: build name and device identity (in place)
 debugfs -R "dump /system/build.prop $WORK/system_build.prop" "$WORK/system.ext4" 2>/dev/null
 python3 "$PORT/vendor/edit_props.py" "$WORK/system_build.prop" "$PORT/system/system_build.prop.in" \
-  "$WORK/sys/system/build.prop" VARIANT="$VARIANT" VERSION="$VERSION"
+  "$WORK/sys/system/build.prop" VARIANT="$VARIANT" VERSION="$VERSION" SOC="$SOC"
+# prop.default (/default.prop): adb asks for the host key on the screen (ro.adb.secure=1)
+mkdir -p "$WORK/sys/system/etc"
+debugfs -R "dump /system/etc/prop.default $WORK/prop.default" "$WORK/system.ext4" 2>/dev/null
+python3 "$PORT/vendor/edit_props.py" "$WORK/prop.default" "$PORT/system/prop_default.in" \
+  "$WORK/sys/system/etc/prop.default"
 touch "$WORK/sys/system/priv-app/Settings/oat/arm/.replace" \
   "$WORK/sys/system/priv-app/TvSettings/oat/arm/.replace"
 "$PORT/vendor/apply_overlay.sh" "$WORK/system.ext4" "$WORK/sys"

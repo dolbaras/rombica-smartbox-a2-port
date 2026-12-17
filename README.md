@@ -9,7 +9,7 @@
 компоновщик экрана, systemcontrol, Settings и TvSettings (разделы 3 и 5). Каждую такую правку
 делает скрипт при сборке, сверяя исходный файл и окружение правки.
 
-Авторы: **Dolbaras**, при участии Claude (Anthropic). Версия **v1.3** (08.10.2026).
+Авторы: **Dolbaras**, при участии Claude (Anthropic). Версия **v1.4** (17.12.2026).
 
 Две сборки из одного порта: **ATV** (SlimBOX 9.20 ATV, интерфейс Android TV) и **AOSP**
 (SlimBOX 9.20 AOSP, обычный лаунчер). Загрузчик, ядро, драйверы и правки vendor у них общие.
@@ -48,6 +48,13 @@
 
 Ограничения — в разделе 11.
 
+Что именно проверено в v1.4: приставка автора обновлена по сети (`tools/flash_delta_adb.py`:
+разделы system, vendor, product и odm образа AOSP записаны и сверены чтением, расхождений 0),
+загрузилась, Wi-Fi и модули ядра работают, подтверждение adb на экране работает. Чистая установка
+v1.4 через `install_firmware.sh`, сборка ATV и образы VPM0822 на железе не проверялись. Ядро,
+загрузчик и дерево устройств VPN0123 в v1.4 побайтно те же, что в v1.3 (проверено сравнением
+разделов пересобранного образа с релизом v1.3).
+
 ---
 
 ## 2. Установка
@@ -56,8 +63,8 @@
 
 ```bash
 git clone https://github.com/dolbaras/rombica-smartbox-a2-port && cd rombica-smartbox-a2-port/port
-unzip ~/Загрузки/rombica_a2_android9_atv_v1.3.zip    # из Releases; или ..._aosp_v1.3.zip
-tools/install_firmware.sh rombica_a2_android9_atv_v1.3.img
+unzip ~/Загрузки/rombica_a2_android9_atv_v1.4.zip    # из Releases; или ..._aosp_v1.4.zip
+tools/install_firmware.sh rombica_a2_android9_atv_v1.4.img
 # выдернуть питание, зажать reset в гнезде AV, вставить питание, держать 5–8 с
 ```
 
@@ -72,7 +79,9 @@ tools/install_firmware.sh rombica_a2_android9_atv_v1.3.img
 Если на приставке нет рабочего загрузчика (USB BootROM, `lsusb`: `1b8e:c003 GX-CHIP`), скрипт сам
 загружает загрузчик из образа в ОЗУ и продолжает. Заводские ключи (MAC и т.п.) сохраняются.
 
-Прошивка подходит только для платы **S905X_EMCP_V12 / шасси VPN0123** (см. раздел 7).
+Образы `rombica_a2_android9_*` — для платы **S905X_EMCP_V12 / шасси VPN0123** (S905L2, проверены);
+образы `rombica_a2_vpm0822_android9_*` — для старого шасси **VPM0822** (S905X, **не проверены на
+железе**). Ставьте образ своей ревизии (см. раздел 7).
 
 ---
 
@@ -80,7 +89,7 @@ tools/install_firmware.sh rombica_a2_android9_atv_v1.3.img
 
 Загрузчик Amlogic GXL — это цепочка BL2 → BL30 → BL31 → BL33 (U-Boot), упакованная в FIP.
 
-| | Стоковый VPLT (Android 7) | Наш (v1.0–v1.3) |
+| | Стоковый VPLT (Android 7) | Наш (v1.0–v1.4) |
 |---|---|---|
 | BL2 (инициализация LPDDR3) | VPLT, 15.09.2017 | **тот же** (побайтно, проверяется при сборке) |
 | BL30 (питание, сон, таблица частот CPU) | VPLT | **тот же**; с v1.2 в таблице частот ступень 667 МГц заменена на 1512 МГц / 1140 мВ (`bl30_dvfs.py`) |
@@ -293,7 +302,9 @@ libssl-dev (для gxlimg), e2fsprogs (`debugfs`, `e2fsck`), `simg2img`/`img2sim
 Embedded 4.8 2013q4 (код в бинарниках SlimBOX, в `port/toolchains`), smali/baksmali 2.5.2.
 Исходные прошивки в репозиторий не входят: SlimBOX 9.20 для S905X с AP6212
 (`s905x_wifi_ap6212_atv_9_20.zip`, `..._aosp_9_20.zip`) и родная прошивка приставки
-`VPLT-02.A7.AL202304041919` (из неё берутся BL2/BL30 и данные DTB).
+`VPLT-02.A7.AL202304041919` (из неё берутся BL2/BL30 и данные DTB) или, для шасси VPM0822,
+`FW_Smart_Box_A2_221031` (`aml_upgrade_package.img` из zip; `build.sh` сам определяет ревизию
+по её загрузчику, BL2/BL30/DTB берёт у неё).
 
 ```bash
 mkdir -p /tmp/rombica_in && cd /tmp/rombica_in
@@ -301,7 +312,7 @@ unzip ".../slimbox/s905x_wifi_ap6212_atv_9_20.zip" s905x_wifi_ap6212_atv_9_20.im
 7z x ".../stock rom/VPLT-02.A7.AL202304041919.7z"
 cd ".../port"
 ./build.sh /tmp/rombica_in/s905x_wifi_ap6212_atv_9_20.img /tmp/rombica_in/VPLT-02.A7.AL202304041919.img \
-           out/rombica_a2_android9_atv_v1.3.img        # для AOSP: ..._aosp_9_20.img → ..._aosp_v1.3.img
+           out/rombica_a2_android9_atv_v1.4.img        # для AOSP: ..._aosp_9_20.img → ..._aosp_v1.4.img
 ```
 
 `build.sh` по шагам:
@@ -321,7 +332,8 @@ cd ".../port"
    Linaro GCC 6.3 (MD5 сверяется), накладывает патчи и собирает ядро, модули и boot.img. Затем
    тем же ядром пересобирается recovery. Каталог сборки — `~/build/rombica-smartbox-a2/kernel`
    (переменная `KB`), так как в пути не должно быть пробелов.
-3. **DTB:** `dts/make_p271_dtb.py`, из DTB SlimBOX p212 и данных родного DTB VPLT.
+3. **DTB:** `dts/make_board_dtb.py <vplt|vpm0822>`, из DTB SlimBOX p212 и данных родного DTB
+   ревизии.
 4. **Приложения:** `apps/build_apps.sh`; TvSettings.apk для оверлея извлекается из образа SlimBOX.
 5. **Исправленные бинарники SlimBOX** (каждый шаг сверяет MD5 исходного файла и байты вокруг
    правки): `vendor/make_hwc_cursor.py` и `vendor/make_hwc_modes.py` + `vendor/native/hwc`
@@ -353,8 +365,29 @@ RustDesk с аппаратным декодированием собираетс
 | UART | площадки GND/TX/RX/3V3 на обороте платы, 115200 8N1, **3,3 В** (адаптер — на 3,3 В, линии крест-накрест, 3V3 не подключать) |
 | Родная прошивка | VPLT-02.A7 (Android 7.1.2, ядро 3.14 arm64) |
 
-Прошивки зависят от ревизии: для VPN0123 подходит только `stock rom/VPLT-02.A7.AL202304041919.7z`,
-а `FW_Smart_Box_A2_221031` (шасси VPM0822) зависает на логотипе.
+Прошивки зависят от ревизии, номер шасси — на наклейке снизу. Прошивка чужой ревизии не
+подходит: родная `FW_Smart_Box_A2_221031` (VPM0822) на плате VPN0123 зависает на логотипе.
+
+| | VPN0123 (VPLT-02.A7, 2023) | VPM0822 (FW_Smart_Box_A2_221031, 2022) |
+|---|---|---|
+| SoC | S905L2 (GXLX), плата p271 | S905X (GXL), плата p212 (`A95X_R2`) |
+| GPU | Mali-450 MP2 | Mali-450 MP3 |
+| BL2 (LPDDR3) | сборка 15.09.2017 | сборка 26.01.2018; блоки DDR те же, отличается одно слово блока pll |
+| BL30 / BL31 | 24.07.2019 / 08.09.2017 | 14.06.2019 / 07.02.2018 |
+| GPIO светодиода, питания и прерывания Wi-Fi | 76, 88, 89 (нумерация GXLX) | 73, 85, 86 — те же выводы платы |
+| Прерывание Wi-Fi | высокий уровень (AP6181) | низкий |
+| Наши образы | `rombica_a2_android9_*` — **проверены** | `rombica_a2_vpm0822_android9_*` — **не проверены** |
+
+Образы VPM0822 собраны тем же `build.sh` (ревизию он определяет по загрузчику родной прошивки):
+родные BL2/BL30 этой ревизии, BL31 SlimBOX, наш U-Boot (на GXL он идёт по веткам GXL), то же ядро
+(GXLX-правки срабатывают только на S905L2) и дерево устройств из SlimBOX p212 с данными родной
+прошивки (`dts/make_board_dtb.py vpm0822`; MP3 и GXL-контроллеры SD/eMMC остаются как в SlimBOX).
+Неизвестно и не проверено: Wi-Fi-модуль этой ревизии (в родной прошивке нет каталога 40181,
+значит, это, скорее всего, не AP6181; наш `dhd.ko` — общий драйвер Broadcom, чип выбирает Wi-Fi
+HAL по SDIO-ID), Bluetooth (выключен, как на проверенной приставке), объём ОЗУ (1 или 2 ГБ: в
+дереве есть записи для обоих), таблица частот CPU (родная, до 1,2 ГГц: патч 1512 МГц знает
+только BL30 VPLT). Если у вас такая приставка: снимите бэкап eMMC, подключите UART и пришлите лог
+загрузки — это единственный способ довести ревизию до проверенной.
 
 ---
 
@@ -375,7 +408,7 @@ port/
                            patches/ (патчи к U-Boot), out/ (собранные загрузчики, локально)
   kernel/                  build_kernel.sh, patches/, rombica_a2.config, mkboot.py (boot.img),
                            test_on_box.sh (испытание ядра через раздел recovery), slimbox.config
-  dts/                     make_p271_dtb.py, p271.dts (результат, для чтения), исходные DTS
+  dts/                     make_board_dtb.py, p271.dts (результат для VPLT, для чтения), исходные DTS
   vendor/                  apply_overlay.sh, overlay/, default.prop.append.in, edit_props.py +
                            vendor_build.prop.in, make_rclick_lib.py, make_hwc_cursor.py,
                            make_hwc_modes.py, make_droidlogic_jar.py + droidlogic/ (Java),
@@ -391,12 +424,12 @@ port/
                            rustdesk/ — замеры RustDesk и аппаратного декодера на Armbian
   pack/                    распаковка/упаковка образов Amlogic
   sdcard/                  загрузочная microSD для восстановления (запись на ПК)
-  tools/                   install_firmware.sh, flash_parts.sh, ram_boot.sh, restore_vplt_bootloader.sh,
+  tools/                   install_firmware.sh, flash_parts.sh, flash_delta_adb.py, ram_boot.sh, restore_vplt_bootloader.sh,
                            uart_capture.sh, uart_reboot_android.sh, uart_cycle_armbian_android.sh,
                            check_vesa_tables.py (таблицы VESA ядра и U-Boot против стандарта DMT),
                            codectest/ (тест кодеков и частоты звука), pylib (pyusb, fdt, pyamlboot),
                            bin/update (Amlogic USB burning CLI из khadas/utils), datas/ (параметры
-                           BL2 для загрузки по USB), stock_vplt/ и slimbox/ (родные загрузчики: BL2,
+                           BL2 для загрузки по USB), stock_vplt/, stock_vpm0822/ и slimbox/ (родные загрузчики: BL2,
                            BL30, BL31 берутся из них)
   toolchains/              (локально, скачивается) GNU Arm Embedded 4.8 2013q4 для vendor/native, smali/
   out/, uart_logs/         (локально) собранные образы, логи UART
@@ -437,12 +470,15 @@ archive/                   прошлые релизы (releases/v1.0, v1.1, v1.
 - скрипты допустимы только для разовых действий без «владельца»: сборка образов, прошивка,
   инструменты разработчика.
 
-**Обходные решения, которые ещё предстоит заменить** (ревизия 08.10.2026):
+**Обходные решения, которые ещё предстоит заменить** (ревизия 17.12.2026; в v1.4 новых не добавлено):
 
 | Где | Сейчас (костыль) | Правильно |
 |---|---|---|
 | Armbian, YouTube | `yt-play`: ffmpeg декодирует, mpv только показывает, потому что mpv падает на meson-vdec | исправить аппаратный путь (ffmpeg/mpv и драйвер v4l2) |
 | Armbian v1.2 (образы в релизе) | `s905l2-mpll-load` (регистр MPLL через `/dev/mem`), `wifi-watchdog` (переподключение Wi-Fi раз в 30 с), `rombica-led` (демон опроса диска) | в исходниках v1.3 заменены: биты MPLL выставляет U-Boot (`gxlx_mpll_load.patch`), NetworkManager с бесконечными попытками автоподключения, драйвер `leds-bicolor-gpio` и правило udev. Образ v1.3 на приставке ещё не проверен, поэтому в выпуске пока v1.2 |
+
+**Заменено в v1.4:** открытый root-adb по сети (`ro.adb.secure=0` из SlimBOX) → подтверждение
+ключа на экране, `ro.adb.secure=1` в `/system/etc/prop.default` (там это свойство и определено).
 
 **Заменены правильными решениями в v1.3** (было → стало):
 - мониторы: скрипт `rombica_display.sh` (`vendor.ui_mode` до старта графики, цикл возврата режима,
@@ -481,6 +517,12 @@ archive/                   прошлые релизы (releases/v1.0, v1.1, v1.
   vendor, и приставка перезагружается в него. Передёргивание питания возвращает обычную загрузку.
 - **Перезаписать отдельные разделы:** `tools/flash_parts.sh <образ> boot vendor …` (приставка в
   USB-режиме по кнопке reset).
+- **Обновить Android на работающей приставке по сети:** `tools/flash_delta_adb.py <ip:5555>
+  <каталог распакованного образа> <рабочий каталог> [--apply]` (нужен root-adb). Сравнивает
+  system/vendor/product/odm блоками по 1 МиБ, отправляет только отличающиеся, пишет отдельным
+  скриптом на приставке (флаг read-only у `product` снимается на время записи) и проверяет
+  чтением с диска. Без `--apply` ничего не пишет. Загрузчик, boot, recovery и data не трогает.
+  Если Wi-Fi или загрузка сломаются, обратный путь — только кнопка reset и `install_firmware.sh`.
 - **Тест кодеков и частоты звука:**
   - `tools/codectest/run_codectest.sh /sdcard/<папка с файлами>`;
   - `am start -n ru.rombica.codectest/.TestActivity --es audiorate 20`.
@@ -510,11 +552,15 @@ archive/                   прошлые релизы (releases/v1.0, v1.1, v1.
 - **Ethernet и Wi-Fi вместе:** при подключённом кабеле прошивка отдаёт приоритет Ethernet и не
   подключается к Wi-Fi автоматически.
 - **SELinux в режиме permissive**, как в SlimBOX: у образов SlimBOX битые метки.
-- **ADB по сети открыт без подтверждения и с правами root**, как в SlimBOX: `service.adb.tcp.port=5555`
-  (vendor), `ro.adb.secure=0`, `ro.secure=0` (system). Любое устройство в той же сети может
-  подключиться к приставке. Не подключайте её к чужим и общественным сетям. Исправление
-  (`ro.adb.secure=1`: подключение надо разрешить на экране) запланировано и требует проверки, что
-  в ATV и AOSP есть окно подтверждения.
+- **ADB с правами root.** С v1.4 подключение каждого компьютера надо подтвердить на экране
+  (`ro.adb.secure=1` в `/system/etc/prop.default`, правка `system/prop_default.in`): в SlimBOX стоит 0,
+  и любой в той же сети получал root-оболочку на порту 5555. После подтверждения adb остаётся root
+  (`ro.secure=0`, как в SlimBOX). Проверено на приставке (17.12.2026, образ AOSP v1.4): новый ключ
+  получает `unauthorized`, на экране появляется окно «Отладка по USB» с отпечатком этого ключа, после
+  «OK» (без «Всегда разрешать») соединение становится `device` с root, в `adb_keys` ничего не
+  добавляется. ATV на приставке с этим образом не проверялся (то же окно SystemUI, правка
+  применяется к образу). Если нужно подключиться без экрана, ключ можно положить в
+  `/data/misc/adb/adb_keys` (владелец `system:shell`, 0640).
 - **Мониторы:** режимы выводятся из таблицы драйвера (VESA DMT, 16 режимов от 640×480 до
   2560×1600 и 2560×1080 по CEA-861). Если родной режим монитора есть только в виде detailed
   timing с другими полями гашения (например, reduced blanking 1680×1050), выбирается режим того
@@ -559,6 +605,10 @@ archive/                   прошлые релизы (releases/v1.0, v1.1, v1.
 - Система: полная прошивка `VPLT-02.A7…img` через USB Burning Tool (Windows) или те же команды
   `update partition …`.
 - Заводские ключи (MAC `68:1d:ef:…`) переживают переразметку.
+- Ревизия VPM0822: родная прошивка `FW_Smart_Box_A2_221031…img` ставится так же (USB Burning
+  Tool или `update partition …`). `restore_vplt_bootloader.sh` поднимает в ОЗУ загрузчик из
+  `port/tools/stock_vplt` и годится только для VPLT; для VPM0822 замените им файл из
+  `port/tools/stock_vpm0822/bootloader.PARTITION` (скрипт на такой приставке не проверялся).
 
 ---
 
@@ -571,7 +621,8 @@ archive/                   прошлые релизы (releases/v1.0, v1.1, v1.
 - **Свои BL2/BL30.** Если память или плата отличаются, берите BL2/BL30 из своего родного
   `bootloader.img` (`gxlimg -t fip -e bootloader.img out`) и собирайте загрузчик
   `make_bootloader.sh`.
-- **DTB.** `make_p271_dtb.py` берёт из родного DTB пульт, Mali, кнопки и т.д., сверяйте со своим.
+- **DTB.** `make_board_dtb.py` берёт из родного DTB пульт, Mali, кнопки и т.д., сверяйте со своим
+  (образец для S905X без L2 — ревизия `vpm0822`).
   Для S905L (не L2), S905X и S905W патчи ядра не нужны, но и не мешают: они срабатывают только на
   GXLX.
 - **UART и путь в BootROM** должны быть готовы до экспериментов с загрузчиком.
@@ -587,7 +638,8 @@ RustDesk (AGPL-3.0) — тег 1.4.9 плюс `port/apps/rustdesk/patches`.
 ## English
 
 Sources of the **Android 9 (SlimBOX 9.20)** port to the **Rombica SmartBox A2** TV box (Amlogic
-**S905L2 / GXLX**, board S905X_EMCP_V12, chassis VPN0123, 1 GB LPDDR3), and of an **Armbian**
+**S905L2 / GXLX**, board S905X_EMCP_V12, chassis VPN0123, 1 GB LPDDR3; v1.4 also builds an
+**untested** image for the older chassis VPM0822 with a plain S905X), and of an **Armbian**
 image for microSD with a boot menu. The detailed documentation above is in Russian.
 
 - **Firmware:** the Releases of [rombica-smartbox-a2-roms](https://github.com/dolbaras/rombica-smartbox-a2-roms/releases).
@@ -605,13 +657,16 @@ image for microSD with a boot menu. The detailed documentation above is in Russi
 - **Install from Linux:** `port/tools/install_firmware.sh <image.img>`, the box connected with a
   USB A-A cable and started with the reset button (inside the AV jack) held. It repeats what the
   Amlogic USB Burning Tool does; every partition is checked by the box against its sha1.
-- **Build:** `port/build.sh <SlimBOX 9.20 s905x_wifi_ap6212 image> <stock VPLT image> <out.img>`.
+- **Build:** `port/build.sh <SlimBOX 9.20 s905x_wifi_ap6212 image> <stock firmware image> <out.img>`;
+  the stock firmware (VPLT-02.A7 or FW_Smart_Box_A2_221031) selects the board revision.
   Sources and toolchains are downloaded at pinned versions; the input firmwares are not part of
   this repository. See section 6 for the steps and the needed packages.
 - **Development rule:** fixes go into the component that owns the behaviour (driver, daemon,
   library, build); no scripts that correct another component after the fact. The remaining
   workarounds are listed in section 9.
-- **Known issue:** network ADB is open without authorisation and with root (as in SlimBOX); keep the
-  box on a trusted network.
+- **adb:** since v1.4 each computer must be confirmed on the screen (`ro.adb.secure=1`; SlimBOX ships 0,
+  an open root shell on the network). Tested on the box (2026-12-17, AOSP v1.4): a new key is
+  `unauthorized`, the dialog shows its fingerprint, after OK the connection is `device` (root);
+  ATV with the new image was not tried.
 
 Authors: **Dolbaras**, with Claude (Anthropic). Unofficial, use at your own risk.

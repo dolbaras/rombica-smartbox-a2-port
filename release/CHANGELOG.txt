@@ -6,6 +6,23 @@ Kernel:   own build, Amlogic Android P 4.9.113 (Khadas tree) + Rombica A2 patche
 Authors:  Dolbaras, with Claude (Anthropic)
 Sources, tools and full write-up: project README (port/ directory of the project)
 
+v1.4 (2026-12-17)
+-----------------
+ * adb needs a confirmation on the screen: ro.adb.secure=1 (SlimBOX ships 0, so anyone in the same
+   network got a root shell on port 5555). The first connection of each computer shows the
+   "USB debugging" dialog (answer it with the remote; "Always allow" remembers the computer).
+   After the confirmation adb is still root, as in SlimBOX.
+ * A second board revision. The same PCB (S905X_EMCP_V12) exists with the older chassis VPM0822
+   (stock firmware FW_Smart_Box_A2_221031, Amlogic S905X, board p212, Mali-450 MP3). It has its
+   own images (rombica_a2_vpm0822_android9_*): the stock BL2/BL30 of that revision, the device
+   tree from SlimBOX p212 with the stock data of that firmware, the same kernel, U-Boot and
+   Android. NOT TESTED ON HARDWARE (the author has no such box). Not known: the Wi-Fi module of
+   that revision (the driver handles the Broadcom chips of SlimBOX's list; AP6181 is the tested
+   one) and Bluetooth (kept switched off as on the tested box); the CPU stays at the stock
+   1.2 GHz table there.
+ * The device tree generator and build.sh pick the revision from the stock firmware they are
+   given; the VPLT images are byte-identical to v1.3 in kernel, bootloader and device tree.
+
 v1.3 (2026-10-08)
 -----------------
  * PC monitors. A 1280x1024 monitor behind an HDMI-VGA adapter showed "input not supported":

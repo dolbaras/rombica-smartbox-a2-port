@@ -1,7 +1,8 @@
 # Rombica SmartBox A2 port: values changed in SlimBOX's /system/build.prop (vendor/edit_props.py).
-# build.sh fills in @VARIANT@ (ATV or AOSP, from the SlimBOX image) and @VERSION@ (port/VERSION).
+# build.sh fills in @VARIANT@ (ATV or AOSP, from the SlimBOX image), @VERSION@ (port/VERSION) and
+# @SOC@ (S905L2 or S905X, from the board revision of the stock firmware).
 # ro.build.fingerprint is intentionally left untouched (Google certification).
-ro.build.display.id=SlimBOX 9.20 @VARIANT@ - Rombica SmartBox A2 (S905L2) port v@VERSION@ by Dolbaras, with Claude
+ro.build.display.id=SlimBOX 9.20 @VARIANT@ - Rombica SmartBox A2 (@SOC@) port v@VERSION@ by Dolbaras, with Claude
 ro.product.model=SmartBox A2
 ro.product.brand=Rombica
 ro.product.manufacturer=Rombica
