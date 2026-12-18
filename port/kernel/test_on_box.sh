@@ -9,9 +9,11 @@
 #   CMDLINE_APPEND="rootfstype=ext4 skip_initramfs ro rootwait androidboot.rombica_kernel=new"
 # (U-Boot's recovery path adds rootfstype=ramfs and no skip_initramfs).
 #
-# usage: test_on_box.sh <build_kernel.sh out_dir>        env: ADB (default: adb)
+# usage: ADB_SERIAL=<serial of the box> test_on_box.sh <build_kernel.sh out_dir>
+#        e.g. ADB_SERIAL=192.168.1.123:5555 (tools/box_adb.sh: always adb -s, model checked before writing)
 set -euo pipefail
-B="$(realpath "$1")"; ADB="${ADB:-adb}"
+source "$(dirname "$0")/../tools/box_adb.sh"
+B="$(realpath "$1")"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 cat > "$W/rombica_kernel_test.rc" <<'EOF'
 # Test harness for a rebuilt kernel booted from the recovery partition (port/kernel/test_on_box.sh)
@@ -19,11 +21,13 @@ on early-init && property:ro.boot.rombica_kernel=new
     mount none /vendor/lib/modules_rk /vendor/lib/modules bind
     mount none /vendor/lib/firmware/video_rk /vendor/lib/firmware/video bind
 EOF
-$ADB root >/dev/null; sleep 2
-$ADB shell 'rm -rf /data/local/tmp/kt && mkdir -p /data/local/tmp/kt'
-$ADB push "$B/modules" "$B/firmware/video" "$W/rombica_kernel_test.rc" "$B/boot.img" \
+box_check || exit 1
+adb root >/dev/null; sleep 2
+box_check || exit 1      # adb root restarts adbd: the same device must come back
+adb shell 'rm -rf /data/local/tmp/kt && mkdir -p /data/local/tmp/kt'
+adb push "$B/modules" "$B/firmware/video" "$W/rombica_kernel_test.rc" "$B/boot.img" \
     /data/local/tmp/kt/ >/dev/null
-$ADB shell 'set -e; cd /data/local/tmp/kt
+adb shell 'set -e; cd /data/local/tmp/kt
 umount /vendor/lib/modules 2>/dev/null || true         # running a test kernel already
 umount /vendor/lib/firmware/video 2>/dev/null || true
 mount -o remount,rw /vendor

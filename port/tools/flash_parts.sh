@@ -6,6 +6,7 @@
 # usage: flash_parts.sh <rombica_a2_p271_slimbox_9.20_atv.img> <part> [part...]
 #        e.g. flash_parts.sh ../out/rombica_a2_p271_slimbox_9.20_atv.img _aml_dtb vendor
 source "$(dirname "$0")/env.sh"
+only_one_amlogic_usb
 IMG="$1"; shift
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 die() { echo "STOP: $*"; exit 1; }

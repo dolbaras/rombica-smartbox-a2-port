@@ -3,9 +3,11 @@
 # The APK is signed with another key, so it can not be installed over the official one: the data
 # is saved, the app uninstalled, the APK installed and the data put back (root, before the first
 # start, owned by the new uid, SELinux labels restored). A copy stays in /data/local/tmp/rd_backup.tgz.
-# usage: install_on_box.sh [apk]   (adb connected to the box)
+# usage: ADB_SERIAL=<serial of the box> install_on_box.sh [apk]    e.g. ADB_SERIAL=192.168.1.123:5555
+# (tools/box_adb.sh: always adb -s, and the model of the device is checked before anything is touched)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+source "$HERE/../../tools/box_adb.sh"
 APK="${1:-$HERE/out/rustdesk-1.5.5-a2hw-armeabi-v7a.apk}"
 PKG=com.carriez.flutter_hbb
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
@@ -29,6 +31,7 @@ done
 restorecon -R /data/data/\$P
 cd .. && rm -rf rd_restore
 EOF
+box_check || exit 1
 adb push "$W/rd_save.sh" "$W/rd_restore.sh" /data/local/tmp/ >/dev/null
 
 if adb shell pm path "$PKG" | grep -q package:; then

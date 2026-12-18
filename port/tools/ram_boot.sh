@@ -3,6 +3,7 @@
 # (USB id 2.4). Nothing is written to eMMC.
 # usage: ram_boot.sh [bootloader.img]      (default: stock VPLT bootloader)
 source "$(dirname "$0")/env.sh"
+only_one_amlogic_usb
 IMG="${1:-$STOCK/bootloader.PARTITION}"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 head -c 49152 "$IMG" > "$WORK/bl2.bin"

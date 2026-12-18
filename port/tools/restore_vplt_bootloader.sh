@@ -4,6 +4,7 @@
 # 1b8e:c003 "GX-CHIP", id 2.4), e.g. after an erased or broken bootloader. Stops on first error.
 # usage: restore_vplt_bootloader.sh
 source "$(dirname "$0")/env.sh"
+only_one_amlogic_usb
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 die() { echo "STOP: $*"; exit 1; }
 b() { timeout 60 "$UPDATE" bulkcmd "$1" 2>&1 | grep -q success || die "bulkcmd failed: $1"; }

@@ -424,7 +424,7 @@ port/
                            rustdesk/ — замеры RustDesk и аппаратного декодера на Armbian
   pack/                    распаковка/упаковка образов Amlogic
   sdcard/                  загрузочная microSD для восстановления (запись на ПК)
-  tools/                   install_firmware.sh, flash_parts.sh, flash_delta_adb.py, ram_boot.sh, restore_vplt_bootloader.sh,
+  tools/                   install_firmware.sh, flash_parts.sh, flash_delta_adb.py, box_adb.sh (ADB_SERIAL и проверка модели), ram_boot.sh, restore_vplt_bootloader.sh,
                            uart_capture.sh, uart_reboot_android.sh, uart_cycle_armbian_android.sh,
                            check_vesa_tables.py (таблицы VESA ядра и U-Boot против стандарта DMT),
                            codectest/ (тест кодеков и частоты звука), pylib (pyusb, fdt, pyamlboot),
@@ -511,9 +511,20 @@ archive/                   прошлые релизы (releases/v1.0, v1.1, v1.
     `tools/uart_cycle_armbian_android.sh` — круги Android → Armbian → тёплая перезагрузка → Android
     (так ловилась и проверялась ошибка eMMC -110, патч 0009).
 - **adb:** по сети (порт 5555), `adb root` работает.
+- **Несколько устройств на одном ПК.** Скрипты, которые ходят на приставку по adb
+  (`tools/adb_update.sh`, `kernel/test_on_box.sh`, `tools/codectest/run_codectest.sh`,
+  `apps/rustdesk/install_on_box.sh`, `apps/rustdesk/tools/run_probe.sh`), требуют переменную
+  `ADB_SERIAL` (например `ADB_SERIAL=192.168.1.123:5555 tools/adb_update.sh …`; в профиле её не
+  экспортируйте) и вызывают только `adb -s`. Перед записью, перезагрузкой или удалением они
+  проверяют, что устройство сообщает `ro.product.model = SmartBox_A2` (`tools/box_adb.sh`);
+  `tools/flash_delta_adb.py` проверяет то же самое. Скрипты прошивки по USB (`install_firmware.sh`,
+  `flash_parts.sh`, `ram_boot.sh`, `restore_vplt_bootloader.sh`) останавливаются, если к ПК
+  подключено больше одного устройства Amlogic (`lsusb -d 1b8e:`); при одном устройстве это должна
+  быть ваша приставка, остальные Amlogic-устройства отключите. Проверено на подставном `adb` и
+  `lsusb`; на самой приставке эти проверки ещё не прогонялись.
 - **Проверить новое ядро, не трогая рабочее:** `CMDLINE_APPEND="rootfstype=ext4 skip_initramfs ro
   rootwait androidboot.rombica_kernel=new" kernel/build_kernel.sh … out`, затем
-  `kernel/test_on_box.sh out`. Ядро пишется в раздел recovery, модули — в отдельный каталог
+  `ADB_SERIAL=<serial> kernel/test_on_box.sh out`. Ядро пишется в раздел recovery, модули — в отдельный каталог
   vendor, и приставка перезагружается в него. Передёргивание питания возвращает обычную загрузку.
 - **Перезаписать отдельные разделы:** `tools/flash_parts.sh <образ> boot vendor …` (приставка в
   USB-режиме по кнопке reset).
@@ -524,7 +535,7 @@ archive/                   прошлые релизы (releases/v1.0, v1.1, v1.
   чтением с диска. Без `--apply` ничего не пишет. Загрузчик, boot, recovery и data не трогает.
   Если Wi-Fi или загрузка сломаются, обратный путь — только кнопка reset и `install_firmware.sh`.
 - **Тест кодеков и частоты звука:**
-  - `tools/codectest/run_codectest.sh /sdcard/<папка с файлами>`;
+  - `ADB_SERIAL=<serial> tools/codectest/run_codectest.sh /sdcard/<папка с файлами>`;
   - `am start -n ru.rombica.codectest/.TestActivity --es audiorate 20`.
 - **BootROM и загрузка в ОЗУ:** `tools/ram_boot.sh <bootloader.img>` — ничего не пишет в eMMC.
 - **Запасной загрузчик на microSD:** `sdcard/prepare_sd.sh`, `sdcard/write_bootloader.sh` (в

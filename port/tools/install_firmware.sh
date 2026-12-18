@@ -10,6 +10,7 @@
 #
 # usage: install_firmware.sh <rombica_a2_p271_slimbox_9.20_atv.img>
 source "$(dirname "$0")/env.sh"
+only_one_amlogic_usb
 IMG="$(realpath "$1")"
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 die() { echo "STOP: $*"; exit 1; }

@@ -6,6 +6,9 @@ the images are userdebug) and writes system/vendor/product/odm from the sparse p
 an extracted release image (pack/extract_aml_image.py). The bootloader, boot, recovery and
 the data partition are never touched.
 
+Device isolation (~/Рабочий стол/DEV/DEVICE-ISOLATION.md): the serial is a required argument, every adb
+call uses -s, and before anything else the device must report the model of this project's box.
+
   flash_delta_adb.py <adb-serial> <extracted-image-dir> <workdir> [--apply] [part ...]
 
 Method: every partition is compared with the image in blocks of 1 MiB (md5 computed on the box);
@@ -20,6 +23,7 @@ import hashlib, os, struct, subprocess, sys, time
 CH = 1 << 20          # compare/transfer unit
 BLK = 4096            # sparse block size
 TMP = "/data/local/tmp"
+BOX_MODEL = "SmartBox_A2"
 DEFAULT = ["vendor", "product", "odm", "system"]   # system last: it is the live root file system
 
 
@@ -88,6 +92,11 @@ def main():
         sys.exit(__doc__)
     serial, imgdir, work = args[:3]
     parts = args[3:] or DEFAULT
+    if ":" in serial:
+        adb(serial, "connect", serial, check=False)
+    model = sh(serial, "getprop ro.product.model", check=False).strip()
+    if model != BOX_MODEL:
+        sys.exit(f"STOP: {serial} reports model {model!r}, not {BOX_MODEL!r}: not the box of this project")
     os.makedirs(work, exist_ok=True)
 
     plan = {}
