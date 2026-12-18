@@ -631,7 +631,7 @@ archive/                   прошлые релизы (releases/v1.0, v1.1, v1.
 `port/kernel/patches`; U-Boot — `libre-computer-project/amlogic-bootloader-uboot-repo-bl33`
 (коммит в `port/bootloader/build_uboot.sh`) плюс `port/bootloader/patches`; ядро Armbian —
 `unifreq/linux-6.18.y` v6.18.51 (`port/armbian/build_modules.sh`) и патчи в `port/armbian`;
-RustDesk (AGPL-3.0) — тег 1.4.9 плюс `port/apps/rustdesk/patches`.
+RustDesk (AGPL-3.0) — тег 1.5.5 плюс `port/apps/rustdesk/patches`.
 
 ---
 

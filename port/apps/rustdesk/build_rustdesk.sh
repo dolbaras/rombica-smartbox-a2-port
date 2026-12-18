@@ -10,10 +10,10 @@
 # out:   out/rustdesk-$VERSION-a2hw-armeabi-v7a.apk, signed with ../keys/rombica_apps.jks
 set -e -o pipefail
 
-VERSION=1.4.9
+VERSION=1.5.5
 FLUTTER_VERSION=3.24.5
 NDK_VERSION=r28c
-VCPKG_COMMIT=120deac3062162151622ca4860575a33844ba10b
+VCPKG_COMMIT=9e593bb18ea69cc5095e012465dcd675a822ed0d     # VCPKG_COMMIT_ID of the Android job of the tag
 RUST_VERSION=1.75
 CARGO_NDK_VERSION=3.1.2
 CARGO_EXPAND_VERSION=1.0.95
@@ -45,8 +45,9 @@ if [ ! -d "$ANDROID_NDK_HOME" ]; then
     curl -sSL -o "$RB/ndk.zip" "https://dl.google.com/android/repository/android-ndk-$NDK_VERSION-linux.zip"
     unzip -q -d "$RB" "$RB/ndk.zip" && rm "$RB/ndk.zip"
 fi
-if [ ! -x "$VCPKG_ROOT/vcpkg" ]; then
-    git clone -q https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+[ -d "$VCPKG_ROOT/.git" ] || git clone -q https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+if [ ! -x "$VCPKG_ROOT/vcpkg" ] || [ "$(git -C "$VCPKG_ROOT" rev-parse HEAD)" != "$VCPKG_COMMIT" ]; then
+    git -C "$VCPKG_ROOT" cat-file -e "$VCPKG_COMMIT" 2>/dev/null || git -C "$VCPKG_ROOT" fetch -q origin
     git -C "$VCPKG_ROOT" checkout -q "$VCPKG_COMMIT"
     "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
 fi
@@ -57,7 +58,10 @@ has cargo-ndk "$CARGO_NDK_VERSION" || cargo +"$RUST_VERSION" install cargo-ndk -
 has cargo-expand "$CARGO_EXPAND_VERSION" || cargo +"$RUST_VERSION" install cargo-expand --version "$CARGO_EXPAND_VERSION" --locked
 has flutter_rust_bridge_codegen "$BRIDGE_VERSION" ||
     cargo +"$RUST_VERSION" install flutter_rust_bridge_codegen --version "$BRIDGE_VERSION" --features uuid --locked
-yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+# (not "yes | sdkmanager": with the packages installed sdkmanager exits at once, yes dies of SIGPIPE and
+# pipefail aborts the script)
+"$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" \
+    < <(yes) >/dev/null
 
 echo "== patches"
 cd "$SRC"
@@ -70,10 +74,17 @@ for p in "$HERE"/patches/*.patch; do
 done
 
 echo "== vcpkg dependencies (ffmpeg, libvpx, aom, opus, ...)"
-[ -d "$VCPKG_ROOT/installed/arm-android" ] || ./flutter/build_android_deps.sh armeabi-v7a
+# rebuilt when the vcpkg commit or the manifest (vcpkg.json) changes
+DEPS_STAMP="$VCPKG_ROOT/installed/.deps-$VCPKG_COMMIT-$(sha256sum vcpkg.json | cut -c1-16)"
+if [ ! -e "$DEPS_STAMP" ]; then
+    rm -rf "$VCPKG_ROOT/installed/arm-neon-android" "$VCPKG_ROOT/installed/arm-android"
+    rm -f "$VCPKG_ROOT"/installed/.deps-*
+    ./flutter/build_android_deps.sh armeabi-v7a
+    touch "$DEPS_STAMP"
+fi
 
 echo "== flutter <-> rust bridge"
-(cd flutter && flutter pub get)
+(cd flutter && flutter pub get --enforce-lockfile)
 flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs \
     --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
 
@@ -93,6 +104,8 @@ esc = lambda s: ''.join(c if ord(c) < 128 else '\\u%04x' % ord(c) for c in s)
 print('storeFile=' + esc(sys.argv[1]))
 print('storePassword=rombica-a2\nkeyAlias=rombica\nkeyPassword=rombica-a2')
 EOF
+# as in RustDesk's CI: the default 1 GB of the Gradle JVM is not enough for 1.5.x (GC thrashing)
+sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" flutter/android/gradle.properties
 (cd flutter && flutter build apk --release --target-platform android-arm --split-per-abi)
 OUT="$HERE/out/rustdesk-$VERSION-a2hw-armeabi-v7a.apk"
 cp flutter/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "$OUT"

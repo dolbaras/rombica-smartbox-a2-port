@@ -1,4 +1,4 @@
-From 03edc7cd63d7d8994f6593f88cb4f7cdff4c392b Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Dolbaras <dolbaras@localhost>
 Date: Fri, 2 Oct 2026 10:04:27 +0300
 Subject: [PATCH 2/5] android: hardware decoders and a texture for them
@@ -17,28 +17,28 @@ of the Flutter engine whose Surface is handed to the Rust side
  2 files changed, 56 insertions(+), 3 deletions(-)
 
 diff --git a/flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt b/flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt
-index 5561b88..66da37a 100644
+index 276188f..2b3e0fd 100644
 --- a/flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt
 +++ b/flutter/android/app/src/main/kotlin/com/carriez/flutter_hbb/MainActivity.kt
-@@ -18,6 +18,7 @@ import android.os.Bundle
- import android.os.Build
+@@ -20,6 +20,7 @@ import android.os.Build
  import android.os.IBinder
  import android.util.Log
+ import android.view.KeyEvent
 +import android.view.Surface
  import android.view.WindowManager
  import android.media.MediaCodecInfo
  import android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
-@@ -32,6 +33,7 @@ import com.hjq.permissions.XXPermissions
- import io.flutter.embedding.android.FlutterActivity
+@@ -39,6 +40,7 @@ import io.flutter.embedding.android.FlutterActivity
+ import io.flutter.embedding.android.FlutterView
  import io.flutter.embedding.engine.FlutterEngine
  import io.flutter.plugin.common.MethodChannel
 +import io.flutter.view.TextureRegistry
  import kotlin.concurrent.thread
- 
- 
-@@ -47,6 +49,11 @@ class MainActivity : FlutterActivity() {
-     private val logTag = "mMainActivity"
-     private var mainService: MainService? = null
+ import java.io.File
+ import java.io.FileInputStream
+@@ -76,6 +78,11 @@ class MainActivity : FlutterActivity() {
+     private var pendingPicker: PendingPicker? = null
+     private val documentPicker by lazy { DocumentPicker(this) }
  
 +    // texture the hardware video decoder renders into, shared by the remote pages
 +    private var videoTexture: TextureRegistry.SurfaceTextureEntry? = null
@@ -48,7 +48,7 @@ index 5561b88..66da37a 100644
      private var isAudioStart = false
      private val audioRecordHandle = AudioRecordHandle(this, { false }, { isAudioStart })
  
-@@ -104,8 +111,43 @@ class MainActivity : FlutterActivity() {
+@@ -253,6 +260,40 @@ class MainActivity : FlutterActivity() {
          }
      }
  
@@ -87,13 +87,18 @@ index 5561b88..66da37a 100644
 +    }
 +
      override fun onDestroy() {
+         documentPicker.close()
          Log.e(logTag, "onDestroy")
+@@ -266,6 +307,7 @@ class MainActivity : FlutterActivity() {
+         if (isFinishing) {
+             FFI.closeAllSessions()
+         }
 +        releaseVideoTexture(true)
          mainService?.let {
              unbindService(serviceConnection)
          }
-@@ -129,6 +171,13 @@ class MainActivity : FlutterActivity() {
-         flutterMethodChannel.setMethodCallHandler { call, result ->
+@@ -290,6 +332,13 @@ class MainActivity : FlutterActivity() {
+             if (documentPicker.handle(call, result)) return@setMethodCallHandler
              // make sure result will be invoked, otherwise flutter will await forever
              when (call.method) {
 +                "create_video_texture" -> {
@@ -106,7 +111,7 @@ index 5561b88..66da37a 100644
                  "init_service" -> {
                      Intent(activity, MainService::class.java).also {
                          bindService(it, serviceConnection, Context.BIND_AUTO_CREATE)
-@@ -307,6 +356,10 @@ class MainActivity : FlutterActivity() {
+@@ -929,6 +978,10 @@ class MainActivity : FlutterActivity() {
                      hw = false
                  } else if (listOf("c2.qti", "OMX.qcom.video", "OMX.Exynos", "OMX.hisi", "OMX.MTK", "OMX.Intel", "OMX.Nvidia").any { codec.name.startsWith(it, true) }) {
                      hw = true
@@ -117,7 +122,7 @@ index 5561b88..66da37a 100644
                  }
              }
              if (hw != true) {
-@@ -346,9 +399,6 @@ class MainActivity : FlutterActivity() {
+@@ -968,9 +1021,6 @@ class MainActivity : FlutterActivity() {
                          codecObject.put("low_latency", caps.isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency))
                      }
                  }
@@ -128,7 +133,7 @@ index 5561b88..66da37a 100644
              }
          }
 diff --git a/flutter/android/app/src/main/kotlin/ffi.kt b/flutter/android/app/src/main/kotlin/ffi.kt
-index e3c9d98..f61593d 100644
+index 24ec053..db16afd 100644
 --- a/flutter/android/app/src/main/kotlin/ffi.kt
 +++ b/flutter/android/app/src/main/kotlin/ffi.kt
 @@ -3,6 +3,7 @@
@@ -139,13 +144,10 @@ index e3c9d98..f61593d 100644
  import java.nio.ByteBuffer
  
  import com.carriez.flutter_hbb.RdClipboardManager
-@@ -27,4 +28,6 @@ object FFI {
-     external fun getBuildinOption(key: String): String
-     external fun onClipboardUpdate(clips: ByteBuffer)
+@@ -30,4 +31,6 @@ object FFI {
      external fun isServiceClipboardEnabled(): Boolean
+     external fun setDocumentLogsEnabled(enabled: Boolean)
+     external fun setInputServiceOpen(open: Boolean)
 +    // Surface of the texture the hardware decoder renders the remote screen into, null to drop it
 +    external fun setVideoSurface(surface: Surface?)
  }
--- 
-2.34.1
-

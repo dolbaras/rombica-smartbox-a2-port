@@ -1,4 +1,4 @@
-From 7e172c9fb74fb62f9a70d999647445932e50891e Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Dolbaras <dolbaras@localhost>
 Date: Fri, 2 Oct 2026 10:04:27 +0300
 Subject: [PATCH 1/5] scrap: hardware H.264/H.265 decoding with Android
@@ -36,12 +36,12 @@ and a hardware H.264 decoder exists: hardware H.265 decoders may hold
 the last frame until the next one arrives.
 ---
  libs/scrap/src/common/codec.rs      | 128 +++--
- libs/scrap/src/common/mediacodec.rs | 841 +++++++++++++++++++++++-----
+ libs/scrap/src/common/mediacodec.rs | 842 +++++++++++++++++++++++-----
  src/flutter_ffi.rs                  |   2 -
- 3 files changed, 785 insertions(+), 186 deletions(-)
+ 3 files changed, 786 insertions(+), 186 deletions(-)
 
 diff --git a/libs/scrap/src/common/codec.rs b/libs/scrap/src/common/codec.rs
-index 9b072e1..2097d65 100644
+index 606a4be..8ea5f10 100644
 --- a/libs/scrap/src/common/codec.rs
 +++ b/libs/scrap/src/common/codec.rs
 @@ -8,7 +8,7 @@ use std::{
@@ -252,10 +252,10 @@ index 9b072e1..2097d65 100644
  
      fn preference(id: Option<&str>) -> (PreferCodec, Chroma) {
 diff --git a/libs/scrap/src/common/mediacodec.rs b/libs/scrap/src/common/mediacodec.rs
-index 8ec5e6b..076607c 100644
+index 8ec5e6b..f162ff1 100644
 --- a/libs/scrap/src/common/mediacodec.rs
 +++ b/libs/scrap/src/common/mediacodec.rs
-@@ -1,171 +1,748 @@
+@@ -1,171 +1,749 @@
 -use hbb_common::{anyhow::Error, bail, log, ResultType};
 -use ndk::media::media_codec::{MediaCodec, MediaCodecDirection, MediaFormat};
 -use std::ops::Deref;
@@ -281,7 +281,8 @@ index 8ec5e6b..076607c 100644
 +//! - frames with several slices make the H.264 decoder stall, so a stall is
 +//!   reported as an error and the caller falls back to the software decoder.
 +use crate::{convert::*, CodecFormat, ImageFormat, ImageRgb};
-+use hbb_common::{bail, log, message_proto::EncodedVideoFrame, ResultType};
++use base::message_proto::EncodedVideoFrame;
++use hbb_common::{bail, log, ResultType};
 +use ndk::media::{
 +    media_codec::{MediaCodec, MediaCodecDirection, MediaFormat},
 +    NdkMediaError,
@@ -1137,18 +1138,15 @@ index 8ec5e6b..076607c 100644
 +    (w > 0 && h > 0).then_some((w, h))
  }
 diff --git a/src/flutter_ffi.rs b/src/flutter_ffi.rs
-index 0777443..6c1cf9e 100644
+index 6969ace..4149666 100644
 --- a/src/flutter_ffi.rs
 +++ b/src/flutter_ffi.rs
-@@ -61,8 +61,6 @@ fn initialize(app_dir: &str, custom_client_config: &str) {
+@@ -66,8 +66,6 @@ fn initialize(app_dir: &str, custom_client_config: &str) {
          );
          #[cfg(not(debug_assertions))]
-         hbb_common::init_log(false, "");
+         crate::platform::android_log::initialize();
 -        #[cfg(feature = "mediacodec")]
 -        scrap::mediacodec::check_mediacodec();
          crate::common::test_rendezvous_server();
          crate::common::test_nat_type();
      }
--- 
-2.34.1
-

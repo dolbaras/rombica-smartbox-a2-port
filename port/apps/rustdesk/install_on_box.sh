@@ -6,13 +6,13 @@
 # usage: install_on_box.sh [apk]   (adb connected to the box)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-APK="${1:-$HERE/out/rustdesk-1.4.9-a2hw-armeabi-v7a.apk}"
+APK="${1:-$HERE/out/rustdesk-1.5.5-a2hw-armeabi-v7a.apk}"
 PKG=com.carriez.flutter_hbb
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 
 # su on the port mangles "sh -c" with quotes: the steps go to the box as script files
 cat > "$W/rd_save.sh" <<EOF
-cd /data/data && tar -czf /data/local/tmp/rd_backup.tgz $PKG
+cd /data/data && tar -czf /data/local/tmp/rd_backup.tgz $PKG && chmod 600 /data/local/tmp/rd_backup.tgz
 EOF
 cat > "$W/rd_restore.sh" <<EOF
 P=$PKG
